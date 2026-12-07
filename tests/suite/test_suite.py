@@ -87,6 +87,23 @@ def test_manifest_is_consistent():
     for case in suite_lib.load_manifest():
         assert case["id"] not in ids, f"duplicate case id {case['id']}"
         ids.add(case["id"])
+        # An unknown key is ignored by the runner, so a misspelt one would pass untested.
+        unknown = set(case) - suite_lib.CASE_KEYS
+        assert not unknown, f"{case['id']}: unknown case keys {unknown}"
+        unknown = set(case.get("expect") or {}) - suite_lib.EXPECT_KEYS
+        assert not unknown, f"{case['id']}: unknown expect keys {unknown}"
+        for field, want in (case.get("expect", {}).get("fields") or {}).items():
+            unknown = set(want) - suite_lib.FIELD_KEYS
+            assert not unknown, f"{case['id']}: field {field}: unknown keys {unknown}"
+        tier = case.get("tier", "offline")
+        assert tier in suite_lib.TIERS, f"{case['id']}: unknown tier {tier!r}"
+        assert case.get("status", "active") in ("active", "xfail"), f"{case['id']}: bad status"
+        if tier == "llm":
+            offline_only = set(case.get("expect") or {}) & set(suite_lib.OFFLINE_ONLY_CHECKS)
+            assert not offline_only, (
+                f"{case['id']}: tier llm sees only the final output, so it can't check "
+                f"{offline_only}"
+            )
         unknown = set(case.get("covers", [])) - set(modes)
         assert not unknown, f"{case['id']}: unknown failure-mode ids {unknown}"
         assert case.get("covers"), f"{case['id']}: covers is empty"
