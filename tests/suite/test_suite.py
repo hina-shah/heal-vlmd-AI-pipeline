@@ -7,10 +7,16 @@ partly passing; a check the pipeline can't pass yet is listed under the case's `
     pytest tests/suite                 # offline cases
     pytest tests/suite --run-local     # also cases that read files from sources.local.yaml
     pytest tests/suite --run-llm       # also cases that call an LLM
+
+Unlike the rest of tests/, this suite runs `run_pipeline.run()` end to end (the runner for
+llm-tier cases) and has an opt-in tier that calls an LLM; see tests/AGENTS.md.
 """
 
 import pytest
 import suite_lib
+
+# --- Manifest checks ---
+# One test per assertion in a case's `expect` block, run against that case's fixture.
 
 
 def _params():
@@ -61,6 +67,10 @@ def test_check(case, check_id, runs, request):
     assert not errors, "; ".join(errors)
 
 
+# --- The llm-tier runner ---
+# run_pipeline_case is exercised with the LLM steps off, so CI checks it without credentials.
+
+
 def test_pipeline_runner_without_llm(tmp_path):
     """The runner used for tier-llm cases works end to end; checked with the LLM steps off."""
     case = next(c for c in suite_lib.load_manifest() if c["id"] == "redcap-slider-minimal")
@@ -68,6 +78,10 @@ def test_pipeline_runner_without_llm(tmp_path):
     assert run["pipeline_rc"] in (0, 2), run
     assert len(run["fields"]) == 11
     assert not suite_lib.check_one(case, run, "fields_out")
+
+
+# --- Consistency of the suite's own files ---
+# Generated fixtures, the manifest and the generated README agree with their sources.
 
 
 def test_synthetic_fixtures_match_generator():
