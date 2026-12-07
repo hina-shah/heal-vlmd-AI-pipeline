@@ -12,6 +12,8 @@ Unlike the rest of tests/, this suite runs `run_pipeline.run()` end to end (the 
 llm-tier cases) and has an opt-in tier that calls an LLM; see tests/AGENTS.md.
 """
 
+import sys
+
 import pytest
 import suite_lib
 
@@ -65,6 +67,44 @@ def test_check(case, check_id, runs, request):
 
     errors = suite_lib.check_one(case, runs(case), check_id)
     assert not errors, "; ".join(errors)
+
+
+# --- Checks a run can't evaluate ---
+# check_one on a run without a detection result or lint report (the llm-tier runner's
+# output) reports an error rather than reading the missing data as empty.
+
+
+@pytest.mark.parametrize(
+    "check_id,expect",
+    [
+        ("format", {"format": None}),
+        ("rows_in", {"rows_in": 3}),
+        ("columns_include", {"columns_include": ["x"]}),
+        ("flagged:x", {"flagged": ["x"]}),
+        ("not_flagged:x", {"not_flagged": ["x"]}),
+    ],
+)
+def test_check_needing_detect_or_lint_fails_on_a_final_output_only_run(check_id, expect):
+    run = {"pipeline_rc": 0, "lint_rc": 0, "fields": [{"name": "x"}]}
+    errors = suite_lib.check_one({"expect": expect}, run, check_id)
+    assert errors and "doesn't produce" in errors[0]
+
+
+# --- Command-line options ---
+
+
+def test_suite_options_are_accepted_from_the_repo_root(tmp_path):
+    """--run-llm must parse when pytest starts from the repo root, where tests/suite/conftest.py
+    isn't loaded before the command line is."""
+    import subprocess
+
+    root = suite_lib.SUITE_DIR.parent.parent
+    proc = subprocess.run(
+        [sys.executable, "-m", "pytest", "--run-llm", "--run-local", "--co", "-q",
+         "-p", "no:cacheprovider", "tests/test_llm_client.py"],
+        check=False, cwd=root, capture_output=True, text=True,
+    )  # fmt: skip
+    assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
 # --- The llm-tier runner ---
