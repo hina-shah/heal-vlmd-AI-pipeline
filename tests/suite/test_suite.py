@@ -22,7 +22,9 @@ def _params():
             if case.get("status") == "xfail":
                 reason = reason or case["xfail_reason"]
             if reason:
-                marks.append(pytest.mark.xfail(strict=True, reason=reason))
+                # raises=AssertionError: only a failed check counts as the known failure; a
+                # crash in a stage (convert raising, say) still fails the run.
+                marks.append(pytest.mark.xfail(strict=True, raises=AssertionError, reason=reason))
             params.append(pytest.param(case, check_id, id=f"{case['id']}::{check_id}", marks=marks))
     return params
 
