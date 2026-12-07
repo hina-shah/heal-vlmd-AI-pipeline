@@ -78,8 +78,10 @@ def redact(rows: list[list[str]], extra: list[str]) -> list[list[str]]:
     return [[clean(c) for c in r] for r in rows]
 
 
-def select_rows(rows: list[list[str]], args: dict) -> list[list[str]]:
-    """Return preamble + header + the selected data rows of one table (list of string rows)."""
+def select_rows(rows: list[list[str]], args: dict, where: str = "") -> list[list[str]]:
+    """Return preamble + header + the selected data rows of one table (list of string rows).
+
+    `where` names the table in error messages (a sheet of a workbook)."""
     hdr_i = args.get("header_row", 1) - 1
     if hdr_i >= len(rows):
         return redact(rows, args.get("redact", []))
@@ -89,6 +91,13 @@ def select_rows(rows: list[list[str]], args: dict) -> list[list[str]]:
     for m in args.get("match", []):
         col, _, pattern = m.partition("=")
         rx = re.compile(pattern)
+        if col != "*" and col not in header:
+            # --header-row and --match apply to every copied sheet; pass --sheet to pick
+            # the sheets that have this column.
+            sys.exit(
+                f"--match column {col!r} is not in the header{where}"
+                f" (row {hdr_i + 1}); its columns are: {header}"
+            )
         idx = None if col == "*" else header.index(col)
         hits = [
             n
@@ -133,7 +142,7 @@ def extract_xlsx(src: Path, dest: Path, args: dict) -> None:
         rows = [["" if c is None else str(c) for c in r] for r in ws.iter_rows(values_only=True)]
         new = out.create_sheet(name)
         new.sheet_state = ws.sheet_state
-        for r in select_rows(rows, args):
+        for r in select_rows(rows, args, where=f" of sheet {name!r}"):
             new.append(r)
     out.save(dest)
 
@@ -141,8 +150,14 @@ def extract_xlsx(src: Path, dest: Path, args: dict) -> None:
 def extract_pdf(src: Path, dest: Path, args: dict) -> None:
     from pypdf import PdfReader, PdfWriter
 
+    pages = sorted(_parse_rows(args.get("pages", "")))
+    if not pages:
+        sys.exit("a PDF excerpt needs --pages, e.g. --pages 3-5")
     reader, writer = PdfReader(str(src)), PdfWriter()
-    for n in sorted(_parse_rows(args["pages"])):
+    bad = [n for n in pages if not 1 <= n <= len(reader.pages)]
+    if bad:
+        sys.exit(f"--pages {bad} out of range: {src.name} has {len(reader.pages)} pages")
+    for n in pages:
         writer.add_page(reader.pages[n - 1])
     with dest.open("wb") as f:
         writer.write(f)
