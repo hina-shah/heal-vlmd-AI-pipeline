@@ -15,12 +15,12 @@ local paths, the source hash, the sheet and the row selection.
     python tests/suite/build_fixtures.py list
     python tests/suite/build_fixtures.py rebuild [--case ID]
 
-Redaction: emails, phone numbers and URLs in any CSV or xlsx cell are always replaced with
-placeholders, and `--redact 'REGEX=>REPLACEMENT'` (repeatable) adds more, e.g. for people's
-names. The patterns are recorded in sources.local.yaml, so `rebuild` applies them again. PDF
-pages are copied unchanged, with no redaction, so `--redact` is refused for a PDF: pick pages
-without names or contact details. Check every new excerpt for names and contact details by eye
-as well.
+Redaction: emails, phone numbers and URLs in any CSV or xlsx cell or sheet name are always
+replaced with placeholders, and `--redact 'REGEX=>REPLACEMENT'` (repeatable) adds more, e.g.
+for people's names. The patterns are recorded in sources.local.yaml, so `rebuild` applies them
+again. PDF pages are copied unchanged, with no redaction, so `--redact` is refused for a PDF:
+pick pages without names or contact details. Check every new excerpt for names and contact
+details by eye as well.
 
 Row selection (all optional, combined, kept in source order; `--first 0` selects nothing):
     --first N         the first N data rows (default 10)
@@ -142,7 +142,9 @@ def extract_xlsx(src: Path, dest: Path, args: dict) -> None:
             sys.exit(f"no sheet {name!r} in {src.name}; sheets are: {wb.sheetnames}")
         ws = wb[name]
         rows = [["" if c is None else str(c) for c in r] for r in ws.iter_rows(values_only=True)]
-        new = out.create_sheet(name)
+        new = out.create_sheet(_sheet_title(name, args.get("redact", [])))
+        if new.title != name:
+            print(f"sheet {name!r} is {new.title!r} in the excerpt; use that name for `sheet:`")
         new.sheet_state = ws.sheet_state
         for r in select_rows(rows, args, where=f" of sheet {name!r}"):
             new.append(r)
@@ -152,6 +154,12 @@ def extract_xlsx(src: Path, dest: Path, args: dict) -> None:
         out.worksheets[0].sheet_state = "visible"
         print(f"every copied sheet was hidden; sheet {out.worksheets[0].title!r} is now visible")
     out.save(dest)
+
+
+def _sheet_title(name: str, extra: list[str]) -> str:
+    """A sheet name with the same redaction as the cells, cut down to what Excel allows
+    (at most 31 characters, none of []:*?/\\)."""
+    return re.sub(r"[\[\]:*?/\\]", "_", redact([[name]], extra)[0][0])[:31]
 
 
 def extract_pdf(src: Path, dest: Path, args: dict) -> None:

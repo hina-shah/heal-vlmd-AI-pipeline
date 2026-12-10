@@ -113,3 +113,17 @@ def test_xlsx_excerpt_keeps_hidden_sheets_beside_a_visible_one(tmp_path):
         ("Main", "visible"),
         ("Old", "hidden"),
     ]
+
+
+def test_xlsx_sheet_names_are_redacted_like_cells(tmp_path):
+    import openpyxl
+
+    src = _workbook(tmp_path / "in.xlsx", {"JaneSmith_Dict": "visible", "jane@uni.edu": "visible"})
+    build_fixtures.extract_xlsx(src, tmp_path / "out.xlsx", {"redact": ["JaneSmith=>NAME"]})
+    out = openpyxl.load_workbook(tmp_path / "out.xlsx")
+    assert out.sheetnames == ["NAME_Dict", "redacted@example.org"]
+
+
+def test_sheet_title_drops_characters_excel_refuses():
+    assert build_fixtures._sheet_title("Smith", ["Smith=>a/b:c"]) == "a_b_c"
+    assert len(build_fixtures._sheet_title("x" * 40, [])) == 31
