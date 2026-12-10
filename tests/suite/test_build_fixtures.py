@@ -71,3 +71,45 @@ def test_match_selects_rows_whose_column_matches():
         ["a", "b"],
         ["3", "x"],
     ]
+
+
+# --- xlsx excerpts ---
+# extract_xlsx on a small workbook written to a temp dir.
+
+
+def _workbook(path, sheets):
+    """Write a workbook with one header row per sheet; `sheets` maps name -> sheet_state."""
+    import openpyxl
+
+    wb = openpyxl.Workbook()
+    wb.remove(wb.active)
+    for name, state in sheets.items():
+        ws = wb.create_sheet(name)
+        ws.append(["Variable", "Label"])
+        ws.append(["x", "X"])
+    # openpyxl won't save a workbook with every sheet hidden, so hide them after creating all.
+    for name, state in sheets.items():
+        wb[name].sheet_state = state
+    wb.save(path)
+    return path
+
+
+def test_xlsx_excerpt_of_only_hidden_sheets_makes_one_visible(tmp_path):
+    import openpyxl
+
+    src = _workbook(tmp_path / "in.xlsx", {"Main": "visible", "Old": "hidden"})
+    build_fixtures.extract_xlsx(src, tmp_path / "out.xlsx", {"sheets": ["Old"]})
+    out = openpyxl.load_workbook(tmp_path / "out.xlsx")
+    assert [(ws.title, ws.sheet_state) for ws in out.worksheets] == [("Old", "visible")]
+
+
+def test_xlsx_excerpt_keeps_hidden_sheets_beside_a_visible_one(tmp_path):
+    import openpyxl
+
+    src = _workbook(tmp_path / "in.xlsx", {"Main": "visible", "Old": "hidden"})
+    build_fixtures.extract_xlsx(src, tmp_path / "out.xlsx", {})
+    out = openpyxl.load_workbook(tmp_path / "out.xlsx")
+    assert [(ws.title, ws.sheet_state) for ws in out.worksheets] == [
+        ("Main", "visible"),
+        ("Old", "hidden"),
+    ]

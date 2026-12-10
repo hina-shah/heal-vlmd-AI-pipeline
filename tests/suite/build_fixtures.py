@@ -146,6 +146,11 @@ def extract_xlsx(src: Path, dest: Path, args: dict) -> None:
         new.sheet_state = ws.sheet_state
         for r in select_rows(rows, args, where=f" of sheet {name!r}"):
             new.append(r)
+    if all(ws.sheet_state != "visible" for ws in out.worksheets):
+        # A workbook needs a visible sheet: openpyxl won't save one whose only sheet is
+        # hidden, and Excel won't open one with none showing.
+        out.worksheets[0].sheet_state = "visible"
+        print(f"every copied sheet was hidden; sheet {out.worksheets[0].title!r} is now visible")
     out.save(dest)
 
 
