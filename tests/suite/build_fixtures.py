@@ -80,10 +80,10 @@ def redact(rows: list[list[str]], extra: list[str]) -> list[list[str]]:
     return [[clean(c) for c in r] for r in rows]
 
 
-def select_rows(rows: list[list[str]], args: dict, where: str = "") -> list[list[str]]:
+def select_rows(rows: list[list[str]], args: dict, sheet: str | None = None) -> list[list[str]]:
     """Return preamble + header + the selected data rows of one table (list of string rows).
 
-    `where` names the table in error messages (a sheet of a workbook)."""
+    `sheet` is the workbook sheet the table came from, named in error messages."""
     hdr_i = args.get("header_row", 1) - 1
     if hdr_i >= len(rows):
         return redact(rows, args.get("redact", []))
@@ -96,8 +96,9 @@ def select_rows(rows: list[list[str]], args: dict, where: str = "") -> list[list
         if col != "*" and col not in header:
             # --header-row and --match apply to every copied sheet; pass --sheet to pick
             # the sheets that have this column.
+            of_sheet = f" of sheet {sheet!r}" if sheet is not None else ""
             sys.exit(
-                f"--match column {col!r} is not in the header{where}"
+                f"--match column {col!r} is not in the header{of_sheet}"
                 f" (row {hdr_i + 1}); its columns are: {header}"
             )
         idx = None if col == "*" else header.index(col)
@@ -146,7 +147,7 @@ def extract_xlsx(src: Path, dest: Path, args: dict) -> None:
         if new.title != name:
             print(f"sheet {name!r} is {new.title!r} in the excerpt; use that name for `sheet:`")
         new.sheet_state = ws.sheet_state
-        for r in select_rows(rows, args, where=f" of sheet {name!r}"):
+        for r in select_rows(rows, args, sheet=name):
             new.append(r)
     if all(ws.sheet_state != "visible" for ws in out.worksheets):
         # A workbook needs a visible sheet: openpyxl won't save one whose only sheet is

@@ -62,7 +62,12 @@ def test_pdf_redact_is_refused_because_pages_are_copied_unchanged(two_page_pdf, 
 def test_match_column_missing_from_header_names_the_sheet_and_columns():
     rows = [["a", "b"], ["1", "2"]]
     with pytest.raises(SystemExit, match=r"'Field Type' is not in the header of sheet 'S2'.*'a'"):
-        build_fixtures.select_rows(rows, {"match": ["Field Type=x"]}, where=" of sheet 'S2'")
+        build_fixtures.select_rows(rows, {"match": ["Field Type=x"]}, sheet="S2")
+
+
+def test_match_column_missing_from_a_csv_header_names_no_sheet():
+    with pytest.raises(SystemExit, match=r"^--match column 'c' is not in the header \(row 1\)"):
+        build_fixtures.select_rows([["a", "b"], ["1", "2"]], {"match": ["c=x"]})
 
 
 def test_match_selects_rows_whose_column_matches():
