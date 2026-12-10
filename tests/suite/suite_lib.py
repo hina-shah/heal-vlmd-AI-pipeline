@@ -204,10 +204,14 @@ def check_one(case: dict, run: dict, check_id: str) -> list[str]:
     """Evaluate one assertion from check_ids(); return a list of human-readable failures."""
     want = case["expect"]
     kind, _, name = check_id.partition(":")
-    # A run without a detection result or lint report (tier llm) can't evaluate these;
-    # reading the missing data as empty would pass `format: null` or `not_flagged`
-    # whatever the output.
+    # A run without a detection result or lint report (tier llm, or an offline run whose
+    # sheet extraction failed) can't evaluate these; reading the missing data as empty
+    # would pass `format: null` or `not_flagged` whatever the output.
     if kind in DETECT_CHECKS and "detect" not in run:
+        if run.get("extract_rc"):
+            return [
+                f"detection didn't run: sheet extraction failed (extract_rc={run['extract_rc']})"
+            ]
         return [f"{kind} needs the detection result, which this run doesn't produce"]
     if kind in LINT_CHECKS and "lint" not in run:
         return [f"{kind} needs the converter's lint report, which this run doesn't produce"]
@@ -232,6 +236,8 @@ def check_one(case: dict, run: dict, check_id: str) -> list[str]:
 
     fields = run.get("fields")
     if fields is None:
+        if run.get("extract_rc"):
+            return [f"no fields produced: sheet extraction failed (extract_rc={run['extract_rc']})"]
         return [f"no fields produced (convert_rc={run.get('convert_rc')})"]
     if kind == "fields_out":
         got = len(fields)

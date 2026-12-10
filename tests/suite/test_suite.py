@@ -90,6 +90,16 @@ def test_check_needing_detect_or_lint_fails_on_a_final_output_only_run(check_id,
     assert errors and "doesn't produce" in errors[0]
 
 
+@pytest.mark.parametrize("check_id", ["format", "rows_in", "columns_include", "fields_out"])
+def test_check_fails_when_sheet_extraction_failed(check_id):
+    """An offline run that stopped at sheet extraction has no detection result; `format: null`
+    must not read that as "not a known format"."""
+    case = {"expect": {"format": None, "rows_in": 0, "columns_include": [], "fields_out": 0}}
+    run = {"input": "x.xlsx", "extract_rc": 1}
+    errors = suite_lib.check_one(case, run, check_id)
+    assert errors and "extract_rc=1" in errors[0]
+
+
 # --- Command-line options ---
 
 
