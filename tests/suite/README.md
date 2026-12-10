@@ -217,7 +217,7 @@ pytest's term) in `manifest.yaml`, with the reason it fails today. In a test run
 
 ## How to add a fixture
 
-1. Cut an excerpt that contains the problem, not the first N rows, with `build_fixtures.py extract` (see `--help`). Keep it small. `build_fixtures.py` always replaces emails, phone numbers and URLs, and takes `--redact 'REGEX=>REPLACEMENT'` for people's names; still read the excerpt before committing it. Before committing an excerpt of a real dictionary, confirm that the study's dictionary is cleared for sharing (see CONTRIBUTING.md). Never commit participant data.
+1. Cut an excerpt that contains the problem, not the first N rows, with `build_fixtures.py extract` (see `--help`). Keep it small. In CSV and xlsx excerpts, `build_fixtures.py` always replaces emails, phone numbers and URLs, and takes `--redact 'REGEX=>REPLACEMENT'` for people's names; still read the excerpt before committing it. PDF pages are copied unchanged, with no redaction at all, so pick pages without names or contact details. Before committing an excerpt of a real dictionary, confirm that the study's dictionary is cleared for sharing (see CONTRIBUTING.md). Never commit participant data.
 2. Add an entry to `manifest.yaml`. Assert properties of the *correct* output, and put anything the pipeline gets wrong today under `xfail:` with the reason.
 3. `python tests/suite/build_readme.py`, then `python -m pytest tests/suite`.
 

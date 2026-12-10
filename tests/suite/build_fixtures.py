@@ -15,10 +15,12 @@ local paths, the source hash, the sheet and the row selection.
     python tests/suite/build_fixtures.py list
     python tests/suite/build_fixtures.py rebuild [--case ID]
 
-Redaction: emails, phone numbers and URLs in any cell are always replaced with placeholders,
-and `--redact 'REGEX=>REPLACEMENT'` (repeatable) adds more, e.g. for people's names. The
-patterns are recorded in sources.local.yaml, so `rebuild` applies them again. Check every new
-excerpt for names and contact details by eye as well.
+Redaction: emails, phone numbers and URLs in any CSV or xlsx cell are always replaced with
+placeholders, and `--redact 'REGEX=>REPLACEMENT'` (repeatable) adds more, e.g. for people's
+names. The patterns are recorded in sources.local.yaml, so `rebuild` applies them again. PDF
+pages are copied unchanged, with no redaction, so `--redact` is refused for a PDF: pick pages
+without names or contact details. Check every new excerpt for names and contact details by eye
+as well.
 
 Row selection (all optional, combined, kept in source order; `--first 0` selects nothing):
     --first N         the first N data rows (default 10)
@@ -150,6 +152,13 @@ def extract_xlsx(src: Path, dest: Path, args: dict) -> None:
 def extract_pdf(src: Path, dest: Path, args: dict) -> None:
     from pypdf import PdfReader, PdfWriter
 
+    if args.get("redact"):
+        # pypdf copies a page's content stream as-is; rewriting text inside it isn't reliable,
+        # so a pattern would be recorded but nothing on the page replaced.
+        sys.exit(
+            "--redact can't be applied to a PDF: its pages are copied unchanged. "
+            "Choose pages without names or contact details."
+        )
     pages = sorted(_parse_rows(args.get("pages", "")))
     if not pages:
         sys.exit("a PDF excerpt needs --pages, e.g. --pages 3-5")
@@ -222,6 +231,8 @@ def cmd_extract(ns) -> int:
     dest = build(ns.case, source, args)
     _record(ns.case, source, args, dest)
     print(f"wrote {dest.relative_to(suite_lib.SUITE_DIR.parent.parent)}")
+    if dest.suffix == ".pdf":
+        print("PDF pages are copied unchanged, without redaction: read them before committing")
     print("recorded the source in tests/suite/sources.local.yaml (gitignored)")
     return 0
 

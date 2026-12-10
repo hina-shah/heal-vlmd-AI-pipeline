@@ -52,6 +52,13 @@ def test_pdf_pages_in_range_are_copied(two_page_pdf, tmp_path):
     assert (tmp_path / "out.pdf").read_text() == "['page 2']"
 
 
+def test_pdf_redact_is_refused_because_pages_are_copied_unchanged(two_page_pdf, tmp_path):
+    args = {"pages": "1", "redact": ["Smith=>NAME"]}
+    with pytest.raises(SystemExit, match="can't be applied to a PDF"):
+        build_fixtures.extract_pdf(tmp_path / "in.pdf", tmp_path / "out.pdf", args)
+    assert not (tmp_path / "out.pdf").exists()
+
+
 def test_match_column_missing_from_header_names_the_sheet_and_columns():
     rows = [["a", "b"], ["1", "2"]]
     with pytest.raises(SystemExit, match=r"'Field Type' is not in the header of sheet 'S2'.*'a'"):
